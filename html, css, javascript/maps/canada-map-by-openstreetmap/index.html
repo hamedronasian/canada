@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Map of Canada</title>
+
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+    <!-- Google Fonts (Inter) -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', sans-serif;
+        }
+
+        body {
+            display: flex;
+            height: 100vh;
+            background-color: #f4f6f9;
+            overflow: hidden;
+        }
+
+        #map {
+            flex: 1;
+            height: 100%;
+            z-index: 1;
+        }
+
+        /* Info Sidebar */
+        #sidebar {
+            width: 400px;
+            background: white;
+            box-shadow: -4px 0 15px rgba(0,0,0,0.1);
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            transition: all 0.3s ease;
+            border-left: 1px solid #e0e0e0;
+        }
+
+        .sidebar-header {
+            padding: 24px;
+            background: #1e293b;
+            color: white;
+        }
+
+            .sidebar-header h1 {
+                font-size: 22px;
+                font-weight: 700;
+                margin-bottom: 4px;
+            }
+
+            .sidebar-header p {
+                font-size: 13px;
+                color: #94a3b8;
+            }
+
+        .sidebar-content {
+            padding: 24px;
+            flex: 1;
+            overflow-y: auto;
+        }
+
+        .placeholder-text {
+            color: #64748b;
+            text-align: center;
+            margin-top: 50px;
+            font-size: 15px;
+            line-height: 1.6;
+        }
+
+        /* Province Info Card */
+        .info-card {
+            display: none;
+            animation: fadeIn 0.4s ease;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .province-title {
+            font-size: 24px;
+            color: #0f172a;
+            font-weight: 700;
+            margin-bottom: 8px;
+            border-bottom: 2px solid #3b82f6;
+            padding-bottom: 8px;
+        }
+
+        .province-capital {
+            font-size: 16px;
+            color: #64748b;
+            margin-bottom: 20px;
+            font-style: italic;
+        }
+
+        .stat-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .stat-box {
+            background: #f8fafc;
+            padding: 12px;
+            border-radius: 8px;
+            border: 1px solid #e2e8f0;
+        }
+
+        .stat-label {
+            font-size: 11px;
+            text-transform: uppercase;
+            color: #64748b;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .stat-value {
+            font-size: 15px;
+            color: #0f172a;
+            font-weight: 700;
+        }
+
+        .description {
+            font-size: 14px;
+            line-height: 1.6;
+            color: #334155;
+            margin-bottom: 20px;
+        }
+
+        /* Custom Map Tooltip & Info */
+        .leaflet-tooltip-own {
+            background: rgba(15, 23, 42, 0.9) !important;
+            border: none !important;
+            border-radius: 6px !important;
+            color: white !important;
+            font-weight: 600;
+            padding: 6px 12px !important;
+            font-size: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        .leaflet-tooltip-top:before {
+            border-top-color: rgba(15, 23, 42, 0.9) !important;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            body {
+                flex-direction: column;
+            }
+
+            #sidebar {
+                width: 100%;
+                height: 35vh;
+            }
+
+            #map {
+                height: 65vh;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Map container -->
+    <div id="map"></div>
+
+    <!-- Sidebar for Province Details -->
+    <div id="sidebar">
+        <div class="sidebar-header">
+            <h1>Canada Provinces</h1>
+            <p>Click on any province or territory to view details</p>
+        </div>
+        <div class="sidebar-content">
+            <div id="placeholder" class="placeholder-text">
+                <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#cbd5e1" stroke-width="1.5" style="margin: 0 auto 12px; display: block;">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 6.75V15m6-6v8.25m.503 3.446 6.002-3.461c.94-.543.94-1.91 0-2.453l-6.002-3.461a1.247 1.247 0 0 0-1.247 0L8.25 11.25H6.75a.75.75 0 0 0-.75.75v3.75c0 .414.336.75.75.75h1.5l5.006 2.89a1.247 1.247 0 0 0 1.247 0Z" />
+                </svg>
+                Select a province on the map to display its statistical information and details.
+            </div>
+
+            <div id="info-card" class="info-card">
+                <h2 id="prov-name" class="province-title">Ontario</h2>
+                <div id="prov-capital" class="province-capital">Capital: Toronto</div>
+
+                <div class="stat-grid">
+                    <div class="stat-box">
+                        <div class="stat-label">Population</div>
+                        <div id="prov-pop" class="stat-value">14.2 Million</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-label">Area</div>
+                        <div id="prov-area" class="stat-value">1,076,395 km²</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-label">Largest City</div>
+                        <div id="prov-city" class="stat-value">Toronto</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-label">Joined Confederation</div>
+                        <div id="prov-joined" class="stat-value">July 1, 1867</div>
+                    </div>
+                </div>
+
+                <p id="prov-desc" class="description">
+                    Ontario is one of the ten provinces of Canada. It is Canada's most populous province, home to more than 38 percent of the country's population.
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <script>
+        // Province Data
+        const provinceDetails = {
+            "Ontario": { capital: "Toronto", pop: "14.2 Million", area: "1,076,395 km²", city: "Toronto", joined: "1867", desc: "Ontario is Canada's economic powerhouse and most populous province. It is home to the nation's capital, Ottawa, and its largest city, Toronto." },
+            "Quebec": { capital: "Quebec City", pop: "8.5 Million", area: "1,542,056 km²", city: "Montreal", joined: "1867", desc: "Quebec is the second-most populous province and the only one with a predominantly French-speaking population. It is famous for its rich history and European charm." },
+            "Nova Scotia": { capital: "Halifax", pop: "970,000", area: "55,284 km²", city: "Halifax", joined: "1867", desc: "Nova Scotia is one of Canada's three Maritime provinces. Located on the Atlantic coast, it is known for its beautiful shorelines and historic port of Halifax." },
+            "New Brunswick": { capital: "Fredericton", pop: "775,000", area: "72,908 km²", city: "Moncton", joined: "1867", desc: "New Brunswick is the only officially bilingual province in Canada (English and French). It features stunning coastal landscapes along the Bay of Fundy." },
+            "Manitoba": { capital: "Winnipeg", pop: "1.3 Million", area: "647,797 km²", city: "Winnipeg", joined: "1870", desc: "Manitoba is a prairie province known for its vast lakes, rivers, and wilderness, including the northern town of Churchill, famous for polar bears." },
+            "British Columbia": { capital: "Victoria", pop: "5.1 Million", area: "944,735 km²", city: "Vancouver", joined: "1871", desc: "British Columbia is Canada's westernmost province. Bordered by the Pacific Ocean, it is renowned for its spectacular mountain ranges, forests, and outdoor recreation." },
+            "Prince Edward Island": { capital: "Charlottetown", pop: "156,000", area: "5,660 km²", city: "Charlottetown", joined: "1873", desc: "PEI is Canada's smallest province, famous for its red-sand beaches, lighthouses, fertile farmland, and as the setting of 'Anne of Green Gables'." },
+            "Saskatchewan": { capital: "Regina", pop: "1.1 Million", area: "651,036 km²", city: "Saskatoon", joined: "1905", desc: "Saskatchewan is a prairie province covered in grasslands, forests, and over 100,000 lakes. It is a major producer of grain, potash, and uranium." },
+            "Alberta": { capital: "Edmonton", pop: "4.4 Million", area: "661,848 km²", city: "Calgary", joined: "1905", desc: "Alberta is known for its majestic Rocky Mountains, vast fossil fuel reserves, badlands, and the Calgary Stampede, reflecting its rich cowboy heritage." },
+            "Newfoundland and Labrador": { capital: "St. John's", pop: "520,000", area: "405,212 km²", city: "St. John's", joined: "1949", desc: "Canada's youngest province, featuring rugged Atlantic coastlines, colorful coastal villages, historic lighthouses, and a unique, welcoming culture." },
+            "Yukon": { capital: "Whitehorse", pop: "42,000", area: "482,443 km²", city: "Whitehorse", joined: "1898 (Territory)", desc: "Yukon is a wild, mountainous territory in northwest Canada, famous for the Klondike Gold Rush and the spectacular Northern Lights." },
+            "Northwest Territories": { capital: "Yellowknife", pop: "45,000", area: "1,346,106 km²", city: "Yellowknife", joined: "1870 (Territory)", desc: "A vast territory of forests, tundra, and deep lakes. Yellowknife is a global hub for aurora viewing and diamond mining." },
+            "Nunavut": { capital: "Iqaluit", pop: "39,000", area: "2,093,190 km²", city: "Iqaluit", joined: "1999 (Territory)", desc: "Canada's largest and newest territory, Nunavut spans most of the Canadian Arctic and is home to a majority Inuit population." }
+        };
+
+        // Initialize Map
+        const map = L.map('map', {
+            center: [60, -96], // Centered on Canada
+            zoom: 4,
+            minZoom: 3,
+            maxZoom: 8
+        });
+
+        // CartoDB Positron - elegant and clean base map
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
+        }).addTo(map);
+
+        // Fetch Canada GeoJSON boundaries and add to map
+        let geojsonLayer;
+
+        // Using a highly reliable CDN for Canada boundaries GeoJSON
+        fetch('https://raw.githubusercontent.com/codeforamerica/click_that_hood/master/public/data/canada.geojson')
+            .then(response => response.json())
+            .then(data => {
+                geojsonLayer = L.geoJSON(data, {
+                    style: style,
+                    onEachFeature: onEachFeature
+                }).addTo(map);
+            })
+            .catch(err => {
+                console.error("Error loading boundaries:", err);
+                alert("Failed to load map boundaries. Please check your internet connection.");
+            });
+
+        // Polygon styling
+        function style(feature) {
+            return {
+                fillColor: '#3b82f6',
+                weight: 2,
+                opacity: 1,
+                color: 'white',
+                fillOpacity: 0.2
+            };
+        }
+
+        // Mouse hover and click events
+        function onEachFeature(feature, layer) {
+            const provinceName = feature.properties.name;
+
+            // Bind quick tooltip on hover
+            layer.bindTooltip(provinceName, {
+                className: 'leaflet-tooltip-own',
+                direction: 'top',
+                sticky: true
+            });
+
+            layer.on({
+                mouseover: highlightFeature,
+                mouseout: resetHighlight,
+                click: selectProvince
+            });
+        }
+
+        function highlightFeature(e) {
+            const layer = e.target;
+            layer.setStyle({
+                fillColor: '#2563eb',
+                fillOpacity: 0.5,
+                weight: 3,
+                color: '#1d4ed8'
+            });
+            if (!L.Browser.ie && !L.Browser.opera && !L.Browser.edge) {
+                layer.bringToFront();
+            }
+        }
+
+        function resetHighlight(e) {
+            geojsonLayer.resetStyle(e.target);
+        }
+
+        function selectProvince(e) {
+            const layer = e.target;
+            const name = layer.feature.properties.name;
+
+            // Zoom to clicked province
+            map.fitBounds(layer.getBounds(), {
+                padding: [50, 50],
+                maxZoom: 6
+            });
+
+            // Update Sidebar Info
+            const data = provinceDetails[name];
+            if (data) {
+                document.getElementById('placeholder').style.display = 'none';
+                document.getElementById('info-card').style.display = 'block';
+
+                document.getElementById('prov-name').innerText = name;
+                document.getElementById('prov-capital').innerText = `Capital: ${data.capital}`;
+                document.getElementById('prov-pop').innerText = data.pop;
+                document.getElementById('prov-area').innerText = data.area;
+                document.getElementById('prov-city').innerText = data.city;
+                document.getElementById('prov-joined').innerText = data.joined;
+                document.getElementById('prov-desc').innerText = data.desc;
+            }
+        }
+    </script>
+</body>
+</html>
